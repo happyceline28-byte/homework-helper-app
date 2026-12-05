@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 외부로 데이터가 나가지 못하도록 네트워크 연결을 모두 차단합니다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<title>나에게 맞는 여행 추천</title>
+<style>
+  :root { --bg:#f6f7f4; --card:#fff; --ink:#1f2a24; --muted:#6b756f; --line:#dfe3dc; --accent:#2f7d5b; --accent-soft:#e8f3ed; --warn:#b3412c; --amber:#b8791f; --amber-soft:#fbf1de; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  section, details { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:18px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  label { font-size:13px; color:var(--muted); display:block; margin-bottom:4px; }
+  input[type=number], select { padding:9px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; min-width:150px; }
+  textarea { width:100%; min-height:180px; resize:vertical; padding:12px; border:1px solid var(--line); border-radius:8px; font:13px/1.5 ui-monospace,Consolas,monospace; white-space:pre; overflow:auto; }
+  input:focus, textarea:focus, select:focus, button:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .form { display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; }
+  .hint { font-size:12px; color:var(--muted); height:18px; margin-top:2px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 22px; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  .bar { display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  .privacy { color:var(--muted); font-size:13px; }
+  .msg { color:var(--warn); font-size:14px; }
+  .hero { background:var(--accent-soft); border:1px solid var(--accent); border-radius:12px; padding:16px 20px; margin:18px 0 6px; }
+  .hero small { color:var(--muted); display:block; }
+  .hero b { font-size:20px; }
+  .note { background:var(--amber-soft); border:1px solid var(--amber); border-radius:8px; padding:8px 12px; font-size:13px; margin:10px 0; }
+  .block { margin-top:18px; }
+  .block h3 { font-size:14px; margin:0 0 8px; }
+  .item { display:grid; grid-template-columns:minmax(120px,220px) 1fr 48px; gap:10px; align-items:center; padding:3px 0; }
+  .item .track { background:#eef1ec; border-radius:6px; height:14px; overflow:hidden; }
+  .item .fill { background:#9cc7b0; height:100%; }
+  .item.first .fill { background:var(--accent); }
+  .item.first .lbl { font-weight:700; }
+  .item .pct { text-align:right; color:var(--muted); font-size:13px; }
+  .combo { margin-top:6px; font-size:13px; color:var(--muted); }
+  .stats { display:flex; gap:12px; flex-wrap:wrap; }
+  .stat { flex:1 1 150px; border:1px solid var(--line); border-radius:10px; padding:12px 16px; }
+  .stat b { display:block; font-size:28px; line-height:1.2; }
+  .stat span { color:var(--muted); font-size:13px; }
+  .tablewrap { overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; min-width:110px; max-width:260px; }
+  th { background:#eef1ec; font-weight:600; }
+  td.n, th.n { min-width:0; color:var(--muted); text-align:right; }
+  tr:last-child td { border-bottom:0; }
+  .q { display:flex; gap:12px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); }
+  .q:last-child { border-bottom:0; }
+  .q .no { color:var(--muted); width:28px; text-align:right; flex:none; }
+  .q .name { flex:1; min-width:0; word-break:keep-all; }
+  .q select { flex:none; min-width:0; padding:7px 10px; }
+  .q.r-group select { border-color:var(--accent); background:var(--accent-soft); }
+  .q.r-rec select { border-color:var(--amber); background:var(--amber-soft); }
+  .q.r-off .name { color:var(--muted); }
+  summary { cursor:pointer; font-weight:600; }
+  .sec { margin-top:20px; padding-top:16px; border-top:1px solid var(--line); }
+  .tabs { display:flex; gap:8px; margin-bottom:18px; }
+  .tab { background:transparent; color:var(--ink); border:1px solid var(--line); padding:8px 18px; }
+  .tab.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .spot { border:1px solid var(--line); border-radius:12px; padding:22px; margin-top:16px; background:#fcfdfb; }
+  .spot .rank { color:var(--muted); font-size:13px; }
+  .spot .name { font-size:26px; font-weight:700; margin:2px 0; word-break:keep-all; }
+  .spot .meta { color:var(--muted); margin-bottom:16px; }
+  .spot.final { background:var(--accent-soft); border-color:var(--accent); }
+  .spot .q { font-size:16px; margin:0 0 12px; display:block; padding:0; border:0; }
+  .acts { margin:0 0 8px; padding-left:20px; }
+  .acts li { margin:2px 0; }
+  .spot.final .privacy { margin:0 0 12px; }
+  .progress { color:var(--muted); font-size:13px; margin-top:16px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 10px; text-decoration:line-through; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>나에게 맞는 여행 추천</h1>
+  <p class="sub">나이대를 알려주면 어울리는 여행을 추천해 드려요.</p>
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab on" id="tabBtnSpots" role="tab" aria-selected="true">관광지 추천</button>
+    <button type="button" class="tab" id="tabBtnSurvey" role="tab" aria-selected="false">설문 기반 추천</button>
+  </div>
+
+  <div id="panelSpots">
+    <section>
+      <h2>나이를 알려주세요</h2>
+      <div class="form">
+        <div>
+          <label for="spAge">나이</label>
+          <input type="number" id="spAge" min="1" max="120" step="1" placeholder="예: 34">
+          <div class="hint" id="spHint"></div>
+        </div>
+      </div>
+      <div class="bar">
+        <button id="spStart" type="button">시작하기</button>
+        <button id="spAll" class="ghost" type="button">나이 상관없이 보기</button>
+        <span id="spMsg" class="msg" role="alert"></span>
+      </div>
+      <div id="spStage" aria-live="polite"></div>
+    </section>
+    <p class="privacy">자료: 관광 데이터랩에서 받은 연령대별 인기 관광지 상위 30곳. 입력한 나이는 이 브라우저 안에서만 쓰이고, 인터넷으로 보내거나 저장하지 않아요.</p>
+  </div>
+
+  <div id="panelSurvey" hidden>
+  <section>
+    <h2>나는 이런 사람이에요</h2>
+    <div class="form" id="form"></div>
+    <div class="bar">
+      <button id="go" type="button">추천받기</button>
+      <span id="formMsg" class="msg" role="alert"></span>
+    </div>
+    <div id="result" aria-live="polite"></div>
+  </section>
+
+  <details id="admin">
+    <summary>설문 데이터 보기 · 바꾸기</summary>
+
+    <div class="sec">
+      <h2>1. 데이터 붙여넣기</h2>
+      <p class="privacy" style="margin-top:0">지금은 직접 조사한 설문 결과가 들어 있어요(타임스탬프와 직접 쓴 의견은 뺐어요). 구글 시트에서 복사한 새 표를 붙여넣고 불러오면 그 데이터로 바뀝니다. 첫 줄은 질문 이름이어야 하고, 탭 또는 쉼표(CSV)로 나뉜 표를 읽어요.</p>
+      <textarea id="input" spellcheck="false" placeholder="구글 시트에서 표를 복사(Ctrl+C)해서 여기에 붙여넣으세요."></textarea>
+      <div class="bar">
+        <button id="load" type="button">불러오기</button>
+        <button id="reset" class="ghost" type="button">처음 데이터로 되돌리기</button>
+        <span id="msg" class="msg" role="alert"></span>
+      </div>
+      <p class="privacy" style="margin:10px 0 0">🔒 붙여넣은 데이터는 이 브라우저 안에서만 처리됩니다. 인터넷으로 보내지 않고, 브라우저에 저장하지도 않아요. 새로고침하면 처음 데이터로 돌아옵니다.</p>
+    </div>
+
+    <div class="sec">
+      <h2>2. 응답 현황</h2>
+      <div class="stats">
+        <div class="stat"><b id="nResp">0</b><span>응답한 사람 수</span></div>
+        <div class="stat"><b id="nQ">0</b><span>질문 수 <span id="qNote"></span></span></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>3. 앞부분 미리보기 <span class="privacy" id="previewNote"></span></h2>
+      <div class="tablewrap"><table id="preview"></table></div>
+    </div>
+
+    <div class="sec">
+      <h2>4. 질문별 쓰임 정하기</h2>
+      <p class="privacy" style="margin-top:0"><b>그룹 기준</b>: 내 정보와 비교해 비슷한 사람을 찾는 기준 · <b>추천할 것</b>: 추천 결과로 보여줄 항목 · <b>사용 안 함</b>: 쓰지 않음</p>
+      <div id="questions"></div>
+      <div class="privacy" id="roleSummary" style="margin-top:10px"></div>
+    </div>
+  </details>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var PREVIEW_ROWS = 5;
+  var ROLES = [["off", "사용 안 함"], ["group", "그룹 기준"], ["rec", "추천할 것"]];
+  var TOP_N = 3;
+  var SMALL_EXACT = 5;   // 조건이 똑같은 응답자가 이보다 적으면 안내를 보여줘요
+  var DEFAULT_DATA = "나이대를 선택해 주세요.\t성별을 선택해 주세요.\t1. 가장 가고 싶은 여행지 유형은?\t2. 선호하는 이동 수단은?\t3. 어떤 숙소에서 묵고 싶나요?\t4. 누구와 함께 가고 싶나요?\t5. 여행 일정 스타일은?\t6. 여행에서 가장 중요하게 생각하는 것은?\t7. 여행 중 가장 하고 싶은 활동은?\t8. 여행 기간은 어느 정도가 좋나요?\t9. 여행 경비는 보통 어떻게 쓰나요?\t10. 여행에서 돌아오면 가장 먼저 하고 싶은 일은?\t11. 여행 갈 때 가장 불편한 점은?\t여행 유형\n40대\t남성\t역사·문화 도시\t자동차(렌터카)\t펜션·캠핑\t가족\t분 단위 계획형\t새로운 경험·액티비티\t박물관·유적지 방문\t일주일 정도\t체험·액티비티에 투자\t다음 여행 검색\t안전·건강 걱정\t🧗 모험 여행자 (모험형)\n10대 이하\t여성\t바다·해변\t기차\t리조트\t친구\t큰 틀만 정하는 반계획형\t새로운 경험·액티비티\t해양·야외 스포츠\t2박 3일~4박 5일\t쇼핑·기념품에 투자\t푹 자기\t비용 부담\t🌴 힐링 여행자 (휴식형)\n40대\t여성\t역사·문화 도시\t비행기\t호텔\t친구\t분 단위 계획형\t맛집 탐방\t현지 음식 먹기\t한 달 이상\t음식에 투자\t다음 여행 검색\t비용 부담\t🍜 미식 여행자 (미식형)\n40대\t남성\t대도시\t비행기\t호텔\t혼자\t큰 틀만 정하는 반계획형\t새로운 경험·액티비티\t박물관·유적지 방문\t일주일 정도\t체험·액티비티에 투자\t푹 자기\t숙소·맛집 고르기\t🧗 모험 여행자 (모험형)\n40대\t여성\t바다·해변\t비행기\t리조트\t가족\t큰 틀만 정하는 반계획형\t맛집 탐방\t해양·야외 스포츠\t일주일 정도\t체험·액티비티에 투자\t푹 자기\t비용 부담\t🌴 힐링 여행자 (휴식형)\n10대 이하\t여성\t대도시\t비행기\t리조트\t가족\t분 단위 계획형\t새로운 경험·액티비티\t박물관·유적지 방문\t일주일 정도\t숙소에 투자\t푹 자기\t일정·휴가 맞추기\t🌴 힐링 여행자 (휴식형)\n40대\t여성\t대도시\t비행기\t호텔\t가족\t분 단위 계획형\t새로운 경험·액티비티\t시장·로컬 거리 산책\t2박 3일~4박 5일\t체험·액티비티에 투자\t푹 자기\t짐 싸기·준비\t🧗 모험 여행자 (모험형)\n50대\t여성\t바다·해변\t기차\t호텔\t혼자\t큰 틀만 정하는 반계획형\t휴식\t현지 음식 먹기\t2박 3일~4박 5일\t숙소에 투자\t다음 여행 검색\t일정·휴가 맞추기\t🌴 힐링 여행자 (휴식형)\n40대\t남성\t바다·해변\t비행기\t리조트\t가족\t큰 틀만 정하는 반계획형\t맛집 탐방\t해양·야외 스포츠\t한 달 이상\t음식에 투자\t푹 자기\t비용 부담\t🍜 미식 여행자 (미식형)\n10대 이하\t여성\t바다·해변\t비행기\t호텔\t가족\t완전 즉흥형\t새로운 경험·액티비티\t야경·카페 투어\t일주일 정도\t체험·액티비티에 투자\t여행 후기 공유\t길찾기·언어 문제\t🧗 모험 여행자 (모험형)\n30대\t남성\t대도시\t비행기\t호텔\t가족\t숙소에서 쉬는 휴식형\t새로운 경험·액티비티\t현지 음식 먹기\t2박 3일~4박 5일\t체험·액티비티에 투자\t푹 자기\t멀미·체력 문제\t🧗 모험 여행자 (모험형)\n40대\t여성\t바다·해변\t자동차(렌터카)\t호텔\t가족\t큰 틀만 정하는 반계획형\t맛집 탐방\t현지 음식 먹기\t2박 3일~4박 5일\t음식에 투자\t푹 자기\t일정·휴가 맞추기\t🍜 미식 여행자 (미식형)\n10대 이하\t여성\t바다·해변\t자동차(렌터카)\t리조트\t가족\t완전 즉흥형\t쇼핑\t야경·카페 투어\t일주일 정도\t쇼핑·기념품에 투자\t푹 자기\t엄마 잔소리\t🌴 힐링 여행자 (휴식형)\n40대\t남성\t바다·해변\t비행기\t리조트\t가족\t큰 틀만 정하는 반계획형\t풍경·사진\t해양·야외 스포츠\t일주일 정도\t숙소에 투자\t푹 자기\t일정·휴가 맞추기\t🌴 힐링 여행자 (휴식형)\n10대 이하\t여성\t바다·해변\t자동차(렌터카)\t리조트\t친구\t큰 틀만 정하는 반계획형\t휴식\t야경·카페 투어\t2박 3일~4박 5일\t쇼핑·기념품에 투자\t푹 자기\t멀미·체력 문제\t🌴 힐링 여행자 (휴식형)\n10대 이하\t여성\t바다·해변\t자동차(렌터카)\t호텔\t친구\t숙소에서 쉬는 휴식형\t휴식\t야경·카페 투어\t2박 3일~4박 5일\t체험·액티비티에 투자\t집밥 먹기\t멀미·체력 문제\t🌴 힐링 여행자 (휴식형)\n10대 이하\t여성\t대도시\t버스\t호텔\t친구\t큰 틀만 정하는 반계획형\t새로운 경험·액티비티\t야경·카페 투어\t일주일 정도\t쇼핑·기념품에 투자\t푹 자기\t안전·건강 걱정\t🌴 힐링 여행자 (휴식형)\n10대 이하\t여성\t바다·해변\t비행기\t펜션·캠핑\t친구\t큰 틀만 정하는 반계획형\t맛집 탐방\t야경·카페 투어\t일주일 정도\t숙소에 투자\t푹 자기\t비용 부담\t🌴 힐링 여행자 (휴식형)\n40대\t여성\t역사·문화 도시\t비행기\t리조트\t가족\t큰 틀만 정하는 반계획형\t새로운 경험·액티비티\t박물관·유적지 방문\t2박 3일~4박 5일\t체험·액티비티에 투자\t집밥 먹기\t비용 부담\t🧗 모험 여행자 (모험형)\n10대 이하\t여성\t대도시\t비행기\t호텔\t모르는 사람들(투어·동행 모임)\t완전 즉흥형\t새로운 경험·액티비티\t해양·야외 스포츠\t2박 3일~4박 5일\t체험·액티비티에 투자\t다음 여행 검색\t동행자와 의견 조율\t🧗 모험 여행자 (모험형)\n30대\t남성\t바다·해변\t자동차(렌터카)\t호텔\t친구\t큰 틀만 정하는 반계획형\t휴식\t시장·로컬 거리 산책\t2박 3일~4박 5일\t최대한 아끼는 알뜰형\t푹 자기\t일정·휴가 맞추기\t🌴 힐링 여행자 (휴식형)\n60대 이상\t여성\t산·자연\t자동차(렌터카)\t게스트하우스\t친구\t큰 틀만 정하는 반계획형\t맛집 탐방\t시장·로컬 거리 산책\t1박 2일\t음식에 투자\t푹 자기\t숙소·맛집 고르기\t🍜 미식 여행자 (미식형)\n60대 이상\t여성\t산·자연\t자동차(렌터카)\t게스트하우스\t친구\t큰 틀만 정하는 반계획형\t맛집 탐방\t현지 음식 먹기\t1박 2일\t음식에 투자\t푹 자기\t숙소·맛집 고르기\t🍜 미식 여행자 (미식형)\n30대\t여성\t바다·해변\t자동차(렌터카)\t호텔\t가족\t숙소에서 쉬는 휴식형\t휴식\t현지 음식 먹기\t2박 3일~4박 5일\t숙소에 투자\t푹 자기\t짐 싸기·준비\t🌴 힐링 여행자 (휴식형)\n40대\t여성\t바다·해변\t자동차(렌터카)\t리조트\t친구\t숙소에서 쉬는 휴식형\t휴식\t해양·야외 스포츠\t일주일 정도\t숙소에 투자\t푹 자기\t일정·휴가 맞추기\t🌴 힐링 여행자 (휴식형)\n10대 이하\t여성\t바다·해변\t비행기\t리조트\t가족\t완전 즉흥형\t새로운 경험·액티비티\t해양·야외 스포츠\t일주일 정도\t체험·액티비티에 투자\t다음 여행 검색\t멀미·체력 문제\t🧗 모험 여행자 (모험형)\n60대 이상\t여성\t바다·해변\t자동차(렌터카)\t호텔\t친구\t큰 틀만 정하는 반계획형\t맛집 탐방\t시장·로컬 거리 산책\t일주일 정도\t음식에 투자\t집밥 먹기\t짐 싸기·준비\t🍜 미식 여행자 (미식형)";
+  var ACTS = {"을왕리해수욕장":["해변 산책과 일몰 감상","조개구이 등 해산물 먹기","영종도 해안도로 드라이브·카페 들르기"],"대천해수욕장":["해수욕과 백사장 산책 (여름)","머드축제 즐기기 (여름 개최 시기에 맞춰)","바나나보트 등 해양 레저 (여름 시즌)"],"경포해변":["해변 산책과 일출 보기","경포호 둘레길 산책·자전거","강릉 카페 투어"],"오이도빨강등대":["빨강등대와 방파제 산책","조개구이·칼국수 먹기","일몰 사진 찍기"],"속초해변":["해변 산책과 일출 보기","속초 중앙시장 먹거리 투어","설악산 등 인근 관광 연계"],"해운대해수욕장":["해수욕과 해변 산책","달맞이길 산책·카페","블루라인파크 해변열차 타기"],"전주한옥마을":["한복 입고 마을 산책","경기전·전동성당 둘러보기","전주 비빔밥과 길거리 음식 맛보기"],"여의도한강공원":["돗자리 피크닉과 한강 라면","자전거·러닝","한강 유람선과 노을·야경 감상"],"월미도":["월미테마파크 놀이기구","월미바다열차 타기","월미문화의 거리 산책"],"반포한강공원":["달빛무지개분수 야경 보기 (분수 운영 시기 확인)","자전거 타기와 산책","돗자리 피크닉"],"광안리해수욕장":["광안대교 야경 감상","해변 카페거리 즐기기","해변 산책"],"송정해수욕장":["서핑 체험 (서핑 스쿨 이용)","해변 산책","해변 카페에서 바다 보기"],"올림픽공원":["몽촌토성 산책","소마미술관 등 전시 관람","잔디밭 피크닉·자전거"],"한국민속촌":["조선시대 마을 구경과 공연 보기","한복·전통 체험","전통 음식 먹기"],"첨성대":["대릉원·첨성대 주변 산책","동궁과 월지 야경 보기","황리단길 카페·맛집 투어"],"소래포구":["종합어시장에서 회·꽃게 맛보기","소래철교 산책","소래습지생태공원 걷기"],"대명포구":["수산시장에서 회·해산물 먹기","방파제 산책","노을 감상"],"산정호수":["호수 둘레길 산책","호수 주변 카페·식당 즐기기","명성산 억새 구경 (가을)"],"남한산성":["성곽길 걷기","남한산성 행궁 관람","산성마을에서 닭죽 등 한식 먹기"],"화담숲":["숲길 산책 (모노레일 이용 가능)","계절 꽃·단풍 구경","사전 예약 후 방문"],"물왕호수":["호수 산책","호수 주변 카페·식당","일몰 감상"],"국립수목원":["숲길 산책","산림박물관 관람","사전 예약 후 방문"],"인천대공원":["산책과 자전거","장미원·수목원 구경","돗자리 피크닉"],"뚝섬한강공원":["자전거와 산책","수상 레저 체험 (운영 시기 확인)","한강 피크닉"],"광교호수공원":["호수 산책과 러닝","자전거 타기","호수 주변 카페·야경"],"헌릉과 인릉":["조선왕릉 산책","숲길 걷기","해설과 함께 왕릉 둘러보기"],"영일대해수욕장":["영일대 전망대에서 야경 보기","해변 산책","죽도시장 물회 먹기"],"안목해변":["커피거리 카페 투어","해변 산책","일출 보기"],"동탄호수공원":["호수 산책과 야경","자전거 타기","돗자리 피크닉"],"삽교호관광지":["삽교호 함상공원 관람","방조제 산책","해산물·조개구이 먹기"],"수성못":["호수 산책","오리배 타기 (운영 확인)","호수 주변 카페 즐기기"],"팔각정북악스카이":["서울 전망 감상과 야경","북악스카이웨이 드라이브","전망 카페에서 쉬기"],"궁평항":["궁평낙조 감상","방파제 산책","해산물 먹기"],"주문진항":["주문진 수산시장에서 회·대게 먹기","방파제와 등대 산책","주문진 해변 산책"],"연안부두":["종합어시장에서 회 먹기","항구 산책","여객선 타고 섬 여행 떠나기"],"남당항":["대하·새조개 먹기 (제철 시기 확인)","항구 산책","일몰 감상"],"신진항":["항구 산책과 해산물 먹기","선상 낚시 체험 (운영 업체 확인)","일몰 감상"],"레이크사이드CC":["골프 라운딩 (예약 필수)","클럽하우스에서 식사하며 코스 풍경 즐기기"],"베르힐컨트리클럽영종":["골프 라운딩 (예약 필수)","클럽하우스에서 식사하며 코스 풍경 즐기기"],"비에이비스타CC":["골프 라운딩 (예약 필수)","클럽하우스에서 식사하며 코스 풍경 즐기기"],"서원힐스CC":["골프 라운딩 (예약 필수)","클럽하우스에서 식사하며 코스 풍경 즐기기"],"클럽72CC바다코스":["골프 라운딩 (예약 필수)","클럽하우스에서 식사하며 코스 풍경 즐기기"],"리베라CC":["골프 라운딩 (예약 필수)","클럽하우스에서 식사하며 코스 풍경 즐기기"],"신라CC":["골프 라운딩 (예약 필수)","클럽하우스에서 식사하며 코스 풍경 즐기기"],"뉴서울CC":["골프 라운딩 (예약 필수)","클럽하우스에서 식사하며 코스 풍경 즐기기"],"강원랜드카지노":["하이원 리조트에서 휴식·스파","카지노 (만 19세 이상, 입장 조건 확인)","겨울에는 인근 스키장 이용"],"에버랜드":["놀이기구 타기","사파리·동물원 구경","계절 축제와 퍼레이드 즐기기"],"롯데월드잠실점":["어드벤처 놀이기구 타기","퍼레이드·공연 보기","석촌호수 산책"],"서울대공원":["동물원 관람","코끼리열차 타기","둘레길 산책"],"비발디파크 오션월드":["워터파크 물놀이","스파·휴식","겨울에는 인근 스키장 이용"],"레고랜드코리아리조트":["레고 테마 놀이기구","미니랜드 구경","숙박하며 즐기기"],"서울랜드":["놀이기구 타기","공연·퍼레이드 보기","인근 서울대공원 산책"],"휘닉스 파크":["스키·스노보드 (겨울)","곤돌라와 산책 (운영 시기 확인)","리조트에서 휴식"],"어린이대공원":["동물원 구경","놀이기구 타기","공원 피크닉"],"농협경제지주안성팜랜드":["동물 먹이주기 체험","드넓은 초원 산책","승마 등 체험 프로그램"],"지산포레스트리조트스키장":["스키·스노보드 (겨울)","리조트에서 휴식","운영 시기 확인 후 방문"],"경주월드":["놀이기구 타기","워터파크 (여름)","불국사·첨성대 등 경주 관광 연계"],"잠실야구장":["프로야구 경기 관람 (경기 일정 확인)","야구장 먹거리 즐기기","응원 문화 체험"],"코엑스":["별마당도서관 구경","아쿠아리움 관람","쇼핑·영화·식사"],"킨텍스제1전시장":["진행 중인 전시·박람회 관람 (일정 확인)","일산호수공원 산책","주변 쇼핑·식사"],"킨텍스제2전시장":["진행 중인 전시·박람회 관람 (일정 확인)","일산호수공원 산책","주변 쇼핑·식사"],"예술의전당":["공연·음악회 관람","미술 전시 관람","야외 음악분수 구경 (운영 확인)"],"국립중앙박물관":["상설전시 관람","어린이박물관 체험","용산가족공원 산책"],"CGV아이파크몰용산점":["영화 관람","아이파크몰 쇼핑","식사와 카페"],"벡스코제1전시장":["진행 중인 전시·박람회 관람 (일정 확인)","센텀시티 쇼핑","수영강변 산책"],"국립경주박물관":["신라 유물 관람","야외 정원 산책","어린이박물관 체험"],"국립과천과학관":["전시·체험 관람","천체투영관 보기","야외 공원 산책"],"독립기념관":["전시관 관람","겨레의집 둘러보기","단풍나무숲길 산책"],"낙산사":["의상대에서 일출 보기","해수관음상 보기","홍련암 둘러보기"],"통도사":["무풍한송로 걷기","사찰 경내 산책","템플스테이 알아보기"],"불국사":["불국사 경내 관람","석굴암 둘러보기","황리단길 산책"],"보문사":["마애불 보기","석모도 일몰 감상","인근 온천에서 쉬기"],"해동용궁사":["바다 앞 사찰 풍경 즐기기","일출 보기","기장 먹거리 맛보기"]}; // 관광지 이름 → 해볼 만한 활동 목록 (일반 정보를 정리한 것)
+  var SPOTS = {"50":[["코엑스","문화생활시설",6.9],["킨텍스제2전시장","문화생활시설",5.1],["낙산사","종교",4.7],["통도사","종교",3.9],["불국사","종교",3.9],["레이크사이드CC","레저/스포츠",3.8],["예술의전당","문화생활시설",3.8],["킨텍스제1전시장","문화생활시설",3.8],["강원랜드카지노","레저/스포츠",3.8],["국립중앙박물관","문화생활시설",3.7],["을왕리해수욕장","관광명소",3.7],["대천해수욕장","관광명소",3.5],["경포해변","관광명소",3.0],["오이도빨강등대","관광명소",3.0],["베르힐컨트리클럽영종","레저/스포츠",3.0],["비에이비스타CC","레저/스포츠",2.9],["속초해변","관광명소",2.9],["궁평항","교통시설",2.8],["에버랜드","레저/스포츠",2.8],["해운대해수욕장","관광명소",2.8],["보문사","종교",2.7],["롯데월드잠실점","레저/스포츠",2.7],["전주한옥마을","관광명소",2.7],["서원힐스CC","레저/스포츠",2.7],["클럽72CC바다코스","레저/스포츠",2.7],["리베라CC","레저/스포츠",2.6],["신라CC","레저/스포츠",2.5],["해동용궁사","종교",2.5],["CGV아이파크몰용산점","문화생활시설",2.5],["뉴서울CC","레저/스포츠",2.5]],"all":[["코엑스","문화생활시설",7.4],["에버랜드","레저/스포츠",6.0],["킨텍스제2전시장","문화생활시설",5.2],["롯데월드잠실점","레저/스포츠",4.9],["여의도한강공원","관광명소",4.2],["국립중앙박물관","문화생활시설",4.2],["을왕리해수욕장","관광명소",3.9],["낙산사","종교",3.6],["불국사","종교",3.6],["킨텍스제1전시장","문화생활시설",3.3],["대천해수욕장","관광명소",3.3],["CGV아이파크몰용산점","문화생활시설",3.2],["예술의전당","문화생활시설",3.2],["오이도빨강등대","관광명소",3.1],["속초해변","관광명소",3.0],["월미도","관광명소",2.9],["통도사","종교",2.8],["서울대공원","레저/스포츠",2.8],["경포해변","관광명소",2.7],["전주한옥마을","관광명소",2.7],["반포한강공원","관광명소",2.6],["광안리해수욕장","관광명소",2.6],["해운대해수욕장","관광명소",2.5],["궁평항","교통시설",2.4],["강원랜드카지노","레저/스포츠",2.4],["송정해수욕장","관광명소",2.3],["비발디파크 오션월드","레저/스포츠",2.3],["벡스코제1전시장","문화생활시설",2.3],["올림픽공원","관광명소",2.3],["한국민속촌","관광명소",2.3]],"40":[["에버랜드","레저/스포츠",7.3],["코엑스","문화생활시설",6.8],["롯데월드잠실점","레저/스포츠",6.6],["국립중앙박물관","문화생활시설",5.4],["킨텍스제2전시장","문화생활시설",5.0],["불국사","종교",3.7],["여의도한강공원","관광명소",3.4],["낙산사","종교",3.3],["비발디파크 오션월드","레저/스포츠",3.2],["속초해변","관광명소",3.1],["서울대공원","레저/스포츠",3.0],["예술의전당","문화생활시설",3.0],["대천해수욕장","관광명소",3.0],["CGV아이파크몰용산점","문화생활시설",2.9],["킨텍스제1전시장","문화생활시설",2.8],["레고랜드코리아리조트","레저/스포츠",2.8],["국립경주박물관","문화생활시설",2.8],["을왕리해수욕장","관광명소",2.8],["서울랜드","레저/스포츠",2.7],["한국민속촌","관광명소",2.7],["국립과천과학관","문화생활시설",2.6],["월미도","관광명소",2.6],["전주한옥마을","관광명소",2.5],["휘닉스 파크","레저/스포츠",2.5],["오이도빨강등대","관광명소",2.4],["해운대해수욕장","관광명소",2.3],["어린이대공원","레저/스포츠",2.3],["독립기념관","문화생활시설",2.2],["벡스코제1전시장","문화생활시설",2.2],["첨성대","관광명소",2.2]],"60":[["코엑스","문화생활시설",5.1],["통도사","종교",4.6],["낙산사","종교",4.2],["불국사","종교",4.2],["궁평항","교통시설",4.0],["을왕리해수욕장","관광명소",3.9],["킨텍스제2전시장","문화생활시설",3.7],["강원랜드카지노","레저/스포츠",3.6],["소래포구","관광명소",3.5],["주문진항","교통시설",3.5],["대명포구","관광명소",3.4],["오이도빨강등대","관광명소",3.4],["산정호수","관광명소",3.4],["킨텍스제1전시장","문화생활시설",3.3],["예술의전당","문화생활시설",3.3],["남한산성","관광명소",3.2],["보문사","종교",3.1],["대천해수욕장","관광명소",3.1],["연안부두","교통시설",3.0],["리베라CC","레저/스포츠",3.0],["비에이비스타CC","레저/스포츠",2.9],["화담숲","관광명소",2.9],["레이크사이드CC","레저/스포츠",2.9],["경포해변","관광명소",2.8],["물왕호수","관광명소",2.8],["국립수목원","관광명소",2.7],["국립중앙박물관","문화생활시설",2.7],["남당항","교통시설",2.6],["인천대공원","관광명소",2.6],["신진항","교통시설",2.6]],"30":[["코엑스","문화생활시설",8.3],["에버랜드","레저/스포츠",8.0],["여의도한강공원","관광명소",5.8],["킨텍스제2전시장","문화생활시설",5.5],["롯데월드잠실점","레저/스포츠",4.9],["CGV아이파크몰용산점","문화생활시설",4.4],["서울대공원","레저/스포츠",3.7],["반포한강공원","관광명소",3.7],["을왕리해수욕장","관광명소",3.5],["월미도","관광명소",3.1],["국립중앙박물관","문화생활시설",3.0],["오이도빨강등대","관광명소",2.9],["속초해변","관광명소",2.8],["광안리해수욕장","관광명소",2.7],["킨텍스제1전시장","문화생활시설",2.7],["뚝섬한강공원","관광명소",2.7],["광교호수공원","관광명소",2.7],["벡스코제1전시장","문화생활시설",2.5],["대천해수욕장","관광명소",2.4],["어린이대공원","레저/스포츠",2.4],["올림픽공원","관광명소",2.4],["헌릉과 인릉","관광명소",2.3],["농협경제지주안성팜랜드","레저/스포츠",2.3],["전주한옥마을","관광명소",2.3],["한국민속촌","관광명소",2.2],["불국사","종교",2.2],["낙산사","종교",2.2],["예술의전당","문화생활시설",2.2],["서울랜드","레저/스포츠",2.2],["송정해수욕장","관광명소",2.1]],"20":[["여의도한강공원","관광명소",10.4],["을왕리해수욕장","관광명소",6.4],["반포한강공원","관광명소",6.2],["코엑스","문화생활시설",4.8],["광안리해수욕장","관광명소",4.7],["뚝섬한강공원","관광명소",4.7],["에버랜드","레저/스포츠",4.7],["월미도","관광명소",3.9],["오이도빨강등대","관광명소",3.9],["송정해수욕장","관광명소",3.4],["대천해수욕장","관광명소",3.2],["광교호수공원","관광명소",3.1],["CGV아이파크몰용산점","문화생활시설",3.1],["킨텍스제2전시장","문화생활시설",3.1],["경포해변","관광명소",2.9],["속초해변","관광명소",2.6],["롯데월드잠실점","레저/스포츠",2.3],["영일대해수욕장","관광명소",2.3],["안목해변","관광명소",2.2],["해운대해수욕장","관광명소",2.2],["지산포레스트리조트스키장","레저/스포츠",2.2],["동탄호수공원","관광명소",2.1],["삽교호관광지","관광명소",2.1],["수성못","관광명소",2.1],["팔각정북악스카이","관광명소",2.0],["경주월드","레저/스포츠",2.0],["전주한옥마을","관광명소",1.9],["올림픽공원","관광명소",1.9],["잠실야구장","레저/스포츠",1.9],["비발디파크 오션월드","레저/스포츠",1.9]]}; // 연령대 키("20"~"60", "all") → [[이름, 구분, 비율], ...] (순위 순)
+
+  // 데이터는 메모리(변수)에만 보관합니다. localStorage / 쿠키 / 네트워크는 쓰지 않습니다.
+  var state = { header: [], rows: [], roles: [] };
+  var formCtl = []; // [{idx, kind:"age"|"select", el}]
+
+  /* ---------- 파싱 ---------- */
+  function detectDelimiter(text) {
+    var inQ = false, tabs = 0, commas = 0;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (c === '"') inQ = !inQ;
+      else if (!inQ) {
+        if (c === "\n") break;
+        if (c === "\t") tabs++;
+        else if (c === ",") commas++;
+      }
+    }
+    return tabs > 0 ? "\t" : (commas > 0 ? "," : "\t");
+  }
+  function parse(text, delim) {
+    var rows = [], row = [], field = "", inQ = false, i = 0, n = text.length;
+    while (i < n) {
+      var c = text[i];
+      if (inQ) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQ = false; i++; continue;
+        }
+        field += c; i++; continue;
+      }
+      if (c === '"' && field === "") { inQ = true; i++; continue; }
+      if (c === delim) { row.push(field); field = ""; i++; continue; }
+      if (c === "\r") { i++; continue; }
+      if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; i++; continue; }
+      field += c; i++;
+    }
+    if (field !== "" || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+  function isEmptyRow(r) { return r.every(function (v) { return v.trim() === ""; }); }
+  function isTimestamp(h) { return /^(타임스탬프|timestamp)$/i.test(h.trim()); }
+
+  function setData(text) {
+    text = text.replace(/^﻿/, "");
+    if (!text.trim()) return "먼저 표를 붙여넣어 주세요.";
+    var rows = parse(text, detectDelimiter(text)).filter(function (r) { return !isEmptyRow(r); });
+    if (!rows.length) return "읽을 수 있는 줄이 없어요.";
+    var width = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
+    var norm = rows.map(function (r) {
+      var a = r.map(function (v) { return v.trim(); });
+      while (a.length < width) a.push("");
+      return a;
+    });
+    state.header = norm[0].map(function (h, i) { return h || ("(이름 없는 질문 " + (i + 1) + ")"); });
+    state.rows = norm.slice(1);
+    state.roles = state.header.map(defaultRole);
+    return state.rows.length ? "" : "질문(첫 줄)만 있고 응답이 없어요. 응답 줄까지 함께 복사했는지 확인해 주세요.";
+  }
+
+  // 나이대·성별 → 그룹 기준, 여행지·활동 → 추천할 것 (직접 바꿀 수 있어요)
+  function defaultRole(h) {
+    if (isTimestamp(h)) return "off";
+    if (/나이|연령|성별/.test(h)) return "group";
+    if (/여행지|활동/.test(h)) return "rec";
+    return "off";
+  }
+
+  /* ---------- 추천 계산 ---------- */
+  function colValues(idx) { return state.rows.map(function (r) { return r[idx]; }).filter(function (v) { return v !== ""; }); }
+  function isAgeCol(idx) {
+    var v = colValues(idx);
+    return v.length > 0 && v.every(function (x) { return /^\d+대/.test(x); });
+  }
+  function decadeOfAge(n) { return n < 20 ? 10 : Math.min(60, Math.floor(n / 10) * 10); }
+  function decadeLabel(d) { return d <= 10 ? "10대 이하" : (d >= 60 ? "60대 이상" : d + "대"); }
+  function idxOf(role) {
+    var out = [];
+    state.header.forEach(function (h, i) { if (state.roles[i] === role && !isTimestamp(h)) out.push(i); });
+    return out;
+  }
+
+  // 같은 조건이면 1, 나이는 10살 차이마다, 그 밖의 항목은 다르면 낮게 반영
+  function rowWeight(row, groups, sel) {
+    var w = 1, exact = true;
+    groups.forEach(function (g) {
+      var f;
+      if (sel[g].age) {
+        var d = Math.abs(parseInt(row[g], 10) - sel[g].value) / 10;
+        f = d === 0 ? 1 : d === 1 ? 0.4 : d === 2 ? 0.15 : 0.05;
+        if (isNaN(d)) f = 0.05;
+      } else {
+        f = row[g] === sel[g].value ? 1 : 0.3;
+      }
+      if (f < 1) exact = false;
+      w *= f;
+    });
+    return { w: w, exact: exact };
+  }
+  function tally(rows, weights, col) {
+    var m = {}, total = 0, order = [];
+    rows.forEach(function (r, i) {
+      var v = r[col];
+      if (v === "") return;
+      if (!(v in m)) { m[v] = 0; order.push(v); }
+      m[v] += weights[i]; total += weights[i];
+    });
+    var items = order.map(function (v) { return { label: v, score: m[v] }; })
+      .sort(function (a, b) { return b.score - a.score; });
+    return { items: items, total: total };
+  }
+  function recommend(sel) {
+    var groups = idxOf("group"), recs = idxOf("rec");
+    var weights = [], exactCount = 0, near = 0;
+    state.rows.forEach(function (r) {
+      var o = rowWeight(r, groups, sel);
+      weights.push(o.w);
+      if (o.exact) exactCount++;
+      if (o.w >= 0.3) near++;
+    });
+    var cols = recs.map(function (c) { return { idx: c, t: tally(state.rows, weights, c) }; });
+    // 1위 여행지를 고른 사람들이 고른 다음 항목
+    var combo = null;
+    if (cols.length >= 2 && cols[0].t.items.length) {
+      var top0 = cols[0].t.items[0].label, w2 = [];
+      state.rows.forEach(function (r, i) { w2.push(r[cols[0].idx] === top0 ? weights[i] : 0); });
+      var t2 = tally(state.rows, w2, cols[1].idx);
+      if (t2.items.length) combo = { first: top0, second: t2.items[0].label, c0: cols[0].idx, c1: cols[1].idx };
+    }
+    return { cols: cols, exactCount: exactCount, near: near, combo: combo, groups: groups };
+  }
+
+  /* ---------- 화면: 추천 ---------- */
+  function cleanQ(h) { return h.replace(/^\d+\.\s*/, ""); }
+  function el(tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text; // textContent: 붙여넣은 내용이 HTML로 실행되지 않음
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  function buildForm() {
+    var f = $("form");
+    f.textContent = "";
+    formCtl = [];
+    $("result").textContent = "";
+    $("formMsg").textContent = "";
+    idxOf("group").forEach(function (idx) {
+      var box = el("div"), id = "g" + idx;
+      var lab = el("label", cleanQ(state.header[idx]).replace(/을 선택해 주세요\.?$/, "")); lab.setAttribute("for", id);
+      box.appendChild(lab);
+      if (isAgeCol(idx)) {
+        var inp = document.createElement("input");
+        inp.type = "number"; inp.min = "1"; inp.max = "120"; inp.step = "1"; inp.id = id; inp.placeholder = "예: 27";
+        var hint = el("div", "", "hint");
+        inp.addEventListener("input", function () {
+          var n = parseInt(inp.value, 10);
+          hint.textContent = (n >= 1 && n <= 120) ? "→ " + decadeLabel(decadeOfAge(n)) + " 기준으로 찾아요" : "";
+        });
+        box.appendChild(inp); box.appendChild(hint);
+        formCtl.push({ idx: idx, kind: "age", el: inp });
+      } else {
+        var sel = document.createElement("select"); sel.id = id;
+        var vals = colValues(idx).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        if (/성별/.test(state.header[idx])) ["남성", "여성"].forEach(function (g) { if (vals.indexOf(g) < 0) vals.push(g); });
+        vals.sort(function (a, b) { return a.localeCompare(b, "ko"); });
+        var ph = el("option", "선택해 주세요"); ph.value = ""; sel.appendChild(ph);
+        vals.forEach(function (v) { var o = el("option", v); o.value = v; sel.appendChild(o); });
+        box.appendChild(sel); box.appendChild(el("div", "", "hint"));
+        formCtl.push({ idx: idx, kind: "select", el: sel });
+      }
+      f.appendChild(box);
+    });
+    if (!formCtl.length) f.appendChild(el("p", "그룹 기준으로 정한 질문이 없어요. 아래 '설문 데이터 보기 · 바꾸기'에서 정해 주세요.", "privacy"));
+  }
+
+  function run() {
+    var msg = $("formMsg"); msg.textContent = "";
+    var out = $("result"); out.textContent = "";
+    if (!idxOf("rec").length) { msg.textContent = "추천할 질문이 없어요. 아래 '설문 데이터 보기 · 바꾸기'에서 '추천할 것'을 골라 주세요."; return; }
+    if (!state.rows.length) { msg.textContent = "응답 데이터가 없어요."; return; }
+    var sel = {}, label = [];
+    for (var i = 0; i < formCtl.length; i++) {
+      var c = formCtl[i];
+      if (c.kind === "age") {
+        var n = parseInt(c.el.value, 10);
+        if (!(n >= 1 && n <= 120)) { msg.textContent = "나이를 1~120 사이 숫자로 입력해 주세요."; c.el.focus(); return; }
+        var d = decadeOfAge(n);
+        sel[c.idx] = { age: true, value: d }; label.push(decadeLabel(d));
+      } else {
+        if (!c.el.value) { msg.textContent = "모든 항목을 선택해 주세요."; c.el.focus(); return; }
+        sel[c.idx] = { age: false, value: c.el.value }; label.push(c.el.value);
+      }
+    }
+    var r = recommend(sel);
+    var tops = r.cols.map(function (c) { return c.t.items.length ? c.t.items[0].label : null; }).filter(Boolean);
+    if (!tops.length) { msg.textContent = "추천할 만한 응답이 아직 없어요."; return; }
+
+    var hero = el("div", null, "hero");
+    hero.appendChild(el("small", (label.length ? label.join(" · ") + "에게 어울리는 추천" : "추천")));
+    hero.appendChild(el("b", tops.join("  ·  ")));
+    out.appendChild(hero);
+
+    if (formCtl.length) {
+      var txt = "조건이 똑같은 응답자는 " + r.exactCount + "명이에요.";
+      if (r.exactCount < SMALL_EXACT) txt += " 응답이 적어서, 나이나 성별이 비슷한 사람들의 답도 가깝게 반영했어요. 참고용으로 봐 주세요.";
+      out.appendChild(el("div", txt, r.exactCount < SMALL_EXACT ? "note" : "privacy"));
+    }
+
+    r.cols.forEach(function (c) {
+      var b = el("div", null, "block");
+      b.appendChild(el("h3", cleanQ(state.header[c.idx])));
+      c.t.items.slice(0, TOP_N).forEach(function (it, k) {
+        var pct = c.t.total ? Math.round(it.score / c.t.total * 100) : 0;
+        var row = el("div", null, "item" + (k === 0 ? " first" : ""));
+        row.appendChild(el("div", it.label, "lbl"));
+        var tr = el("div", null, "track"), fl = el("div", null, "fill");
+        fl.style.width = pct + "%"; tr.appendChild(fl); row.appendChild(tr);
+        row.appendChild(el("div", pct + "%", "pct"));
+        b.appendChild(row);
+      });
+      out.appendChild(b);
+    });
+    if (r.combo) {
+      out.appendChild(el("div", "💡 '" + r.combo.first + "'을(를) 고른 사람들은 '" + r.combo.second + "'을(를) 가장 많이 골랐어요.", "combo"));
+    }
+  }
+
+  /* ---------- 화면: 데이터 관리 ---------- */
+  function renderAdmin() {
+    var h = state.header, tsCount = h.filter(isTimestamp).length;
+    $("nResp").textContent = state.rows.length.toLocaleString("ko-KR");
+    $("nQ").textContent = (h.length - tsCount).toLocaleString("ko-KR");
+    $("qNote").textContent = tsCount ? "(타임스탬프 열 제외)" : "";
+
+    var t = $("preview"); t.textContent = "";
+    var thead = document.createElement("thead"), hr = document.createElement("tr");
+    hr.appendChild(el("th", "#", "n"));
+    h.forEach(function (name) { hr.appendChild(el("th", name)); });
+    thead.appendChild(hr); t.appendChild(thead);
+    var tbody = document.createElement("tbody");
+    state.rows.slice(0, PREVIEW_ROWS).forEach(function (r, ri) {
+      var tr = document.createElement("tr");
+      tr.appendChild(el("td", String(ri + 1), "n"));
+      r.forEach(function (v) { tr.appendChild(el("td", v)); });
+      tbody.appendChild(tr);
+    });
+    t.appendChild(tbody);
+    $("previewNote").textContent = "(전체 " + state.rows.length + "줄 중 앞의 " + Math.min(PREVIEW_ROWS, state.rows.length) + "줄)";
+
+    var box = $("questions"); box.textContent = "";
+    var no = 0;
+    h.forEach(function (name, idx) {
+      if (isTimestamp(name)) return;
+      no++;
+      var wrap = el("div", null, "q r-" + state.roles[idx]);
+      wrap.appendChild(el("div", no + ".", "no"));
+      wrap.appendChild(el("div", name, "name"));
+      var sel = document.createElement("select");
+      sel.setAttribute("aria-label", name + " 사용 방법");
+      ROLES.forEach(function (r) { var o = el("option", r[1]); o.value = r[0]; sel.appendChild(o); });
+      sel.value = state.roles[idx];
+      sel.addEventListener("change", function () {
+        state.roles[idx] = sel.value;
+        wrap.className = "q r-" + sel.value;
+        updateSummary(); buildForm();
+      });
+      wrap.appendChild(sel);
+      box.appendChild(wrap);
+    });
+    updateSummary();
+  }
+  function updateSummary() {
+    var c = { group: 0, rec: 0, off: 0 };
+    state.header.forEach(function (name, i) { if (!isTimestamp(name)) c[state.roles[i]]++; });
+    $("roleSummary").textContent = "그룹 기준 " + c.group + "개 · 추천할 것 " + c.rec + "개 · 사용 안 함 " + c.off + "개";
+  }
+  function refresh() { renderAdmin(); buildForm(); }
+
+  /* ---------- 관광지 추천: 1순위부터 하나씩 물어보기 ---------- */
+  var spot = { key: "", list: [], i: 0, passed: [], accepted: false, note: "" };
+
+  function spotKey(age) { return age < 30 ? "20" : (age >= 60 ? "60" : String(Math.floor(age / 10) * 10)); }
+  function spotLabel(k) { return k === "all" ? "전체 연령" : (k === "60" ? "60대 이상" : k + "대"); }
+  function startSpots(key, note) {
+    spot = { key: key, list: SPOTS[key] || [], i: 0, passed: [], accepted: false, note: note || "" };
+    renderSpot();
+  }
+  function renderSpot() {
+    var st = $("spStage"); st.textContent = "";
+    var n = spot.list.length;
+    if (!n) return;
+    if (spot.note) st.appendChild(el("div", spot.note, "note"));
+
+    if (spot.i >= n) {
+      var end = el("div", null, "spot");
+      end.appendChild(el("div", "준비된 " + n + "곳을 모두 살펴봤어요.", "name"));
+      end.appendChild(el("div", "마음에 드는 곳이 없었다면 다른 나이대나 '설문 기반 추천'도 써 보세요.", "meta"));
+      var rb = el("button", "처음부터 다시"); rb.type = "button";
+      rb.addEventListener("click", function () { startSpots(spot.key, spot.note); });
+      end.appendChild(rb); st.appendChild(end);
+      addChips(st); rb.focus();
+      return;
+    }
+    var s = spot.list[spot.i];
+    var card = el("div", null, "spot" + (spot.accepted ? " final" : ""));
+    card.appendChild(el("div", spotLabel(spot.key) + " 인기 " + (spot.i + 1) + "위", "rank"));
+    card.appendChild(el("div", s[0], "name"));
+    card.appendChild(el("div", s[1] + " · 비율 " + s[2].toFixed(1) + "%", "meta"));
+    var first;
+    if (spot.accepted) {
+      card.insertBefore(el("div", "🎉 이 여행지를 추천해요!", "q"), card.firstChild);
+      var acts = ACTS[s[0]] || [];
+      if (acts.length) {
+        card.appendChild(el("div", "여기서 해볼 만한 활동", "q"));
+        var ul = el("ul", null, "acts");
+        acts.forEach(function (a) { ul.appendChild(el("li", a)); });
+        card.appendChild(ul);
+        card.appendChild(el("div", "운영 시간·요금·예약 여부는 방문 전에 공식 안내에서 꼭 확인하세요.", "privacy"));
+      }
+      var more = el("button", "다른 곳도 더 볼래요"); more.type = "button"; more.className = "ghost";
+      more.addEventListener("click", function () { spot.accepted = false; spot.i++; renderSpot(); });
+      var again = el("button", "처음부터 다시"); again.type = "button"; again.className = "ghost";
+      again.addEventListener("click", function () { startSpots(spot.key, spot.note); });
+      var bar = el("div", null, "bar"); bar.appendChild(more); bar.appendChild(again); card.appendChild(bar);
+      first = more;
+    } else {
+      card.insertBefore(el("div", "이 여행지는 어때요?", "q"), card.firstChild);
+      var yes = el("button", "좋아요"); yes.type = "button";
+      yes.addEventListener("click", function () { spot.accepted = true; renderSpot(); });
+      var no = el("button", "다른 곳 볼래요"); no.type = "button"; no.className = "ghost";
+      no.addEventListener("click", function () { spot.passed.push(s[0]); spot.i++; renderSpot(); });
+      var bar2 = el("div", null, "bar"); bar2.appendChild(yes); bar2.appendChild(no); card.appendChild(bar2);
+      first = yes;
+    }
+    st.appendChild(card);
+    st.appendChild(el("div", (spot.i + 1) + " / " + n, "progress"));
+    addChips(st);
+    first.focus();
+  }
+  function addChips(st) {
+    if (!spot.passed.length) return;
+    var box = el("div", null, "chips");
+    spot.passed.forEach(function (p) { box.appendChild(el("span", p, "chip")); });
+    st.appendChild(el("div", "넘긴 곳", "progress")); st.appendChild(box);
+  }
+  function spotStart() {
+    var m = $("spMsg"); m.textContent = "";
+    var n = parseInt($("spAge").value, 10);
+    if (!(n >= 1 && n <= 120)) { m.textContent = "나이를 1~120 사이 숫자로 입력해 주세요."; $("spAge").focus(); return; }
+    startSpots(spotKey(n), n < 20 ? "10대 이하는 자료가 없어서 20대 인기 관광지로 보여드려요." : "");
+  }
+  $("spAge").addEventListener("input", function () {
+    var n = parseInt($("spAge").value, 10);
+    $("spHint").textContent = (n >= 1 && n <= 120) ? "→ " + spotLabel(spotKey(n)) + " 자료로 찾아요" : "";
+  });
+  $("spAge").addEventListener("keydown", function (e) { if (e.key === "Enter") spotStart(); });
+  $("spStart").addEventListener("click", spotStart);
+  $("spAll").addEventListener("click", function () { $("spMsg").textContent = ""; startSpots("all", ""); });
+
+  function showTab(which) {
+    var s = which === "spots";
+    $("panelSpots").hidden = !s; $("panelSurvey").hidden = s;
+    $("tabBtnSpots").className = "tab" + (s ? " on" : ""); $("tabBtnSurvey").className = "tab" + (s ? "" : " on");
+    $("tabBtnSpots").setAttribute("aria-selected", String(s)); $("tabBtnSurvey").setAttribute("aria-selected", String(!s));
+  }
+  $("tabBtnSpots").addEventListener("click", function () { showTab("spots"); });
+  $("tabBtnSurvey").addEventListener("click", function () { showTab("survey"); });
+
+  $("go").addEventListener("click", run);
+  $("form").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+  $("load").addEventListener("click", function () {
+    var m = setData($("input").value);
+    $("msg").textContent = m;
+    if (state.rows.length) refresh();
+  });
+  $("reset").addEventListener("click", function () {
+    $("input").value = ""; $("msg").textContent = "";
+    setData(DEFAULT_DATA); refresh();
+  });
+
+  setData(DEFAULT_DATA);
+  refresh();
+})();
+</script>
+</body>
+</html>
