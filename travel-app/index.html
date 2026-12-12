@@ -84,6 +84,7 @@
   <div class="tabs" role="tablist">
     <button type="button" class="tab on" id="tabBtnSpots" role="tab" aria-selected="true">관광지 추천</button>
     <button type="button" class="tab" id="tabBtnSurvey" role="tab" aria-selected="false">설문 기반 추천</button>
+    <button type="button" class="tab" id="tabBtnWc" role="tab" aria-selected="false">여행 이상형 월드컵</button>
   </div>
 
   <div id="panelSpots">
@@ -104,6 +105,14 @@
       <div id="spStage" aria-live="polite"></div>
     </section>
     <p class="privacy">자료: 관광 데이터랩에서 받은 연령대별 인기 관광지 상위 30곳. 입력한 나이는 이 브라우저 안에서만 쓰이고, 인터넷으로 보내거나 저장하지 않아요.</p>
+  </div>
+
+  <div id="panelWc" hidden>
+    <section>
+      <h2>여행 이상형 월드컵</h2>
+      <p class="privacy" style="margin-top:0">가고 싶은 여행지를 하나씩 골라 최종 우승 여행지를 찾아보세요. (전체 연령 인기 관광지 상위 16곳)</p>
+      <div id="wcStage" aria-live="polite"></div>
+    </section>
   </div>
 
   <div id="panelSurvey" hidden>
@@ -525,14 +534,80 @@
   $("spStart").addEventListener("click", spotStart);
   $("spAll").addEventListener("click", function () { $("spMsg").textContent = ""; startSpots("all", ""); });
 
+  /* ---------- 여행 이상형 월드컵: 16강 토너먼트 ---------- */
+  var wc = { round: [], next: [], i: 0 };
+  function wcRoundName(n) { return n === 2 ? "결승" : n + "강"; }
+  function shuffle(a) {
+    a = a.slice();
+    for (var k = a.length - 1; k > 0; k--) {
+      var j = Math.floor(Math.random() * (k + 1)), t = a[k]; a[k] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function startWc() {
+    wc = { round: shuffle((SPOTS.all || []).slice(0, 16)), next: [], i: 0 };
+    renderWc();
+  }
+  function wcPick(winner) {
+    wc.next.push(winner);
+    wc.i += 2;
+    if (wc.i >= wc.round.length) { wc.round = wc.next; wc.next = []; wc.i = 0; }
+    renderWc();
+  }
+  function renderWc() {
+    var st = $("wcStage"); st.textContent = "";
+    if (wc.round.length === 1) {
+      var w = wc.round[0];
+      var card = el("div", null, "spot final");
+      card.appendChild(el("div", "🏆 나의 이상형 여행지 우승!", "q"));
+      card.appendChild(el("div", w[0], "name"));
+      card.appendChild(el("div", w[1] + " · 비율 " + w[2].toFixed(1) + "%", "meta"));
+      var acts = ACTS[w[0]] || [];
+      if (acts.length) {
+        card.appendChild(el("div", "여기서 해볼 만한 활동", "q"));
+        var ul = el("ul", null, "acts");
+        acts.forEach(function (a) { ul.appendChild(el("li", a)); });
+        card.appendChild(ul);
+      }
+      var again = el("button", "다시 하기"); again.type = "button";
+      again.addEventListener("click", startWc);
+      var bar = el("div", null, "bar"); bar.appendChild(again); card.appendChild(bar);
+      st.appendChild(card);
+      again.focus();
+      return;
+    }
+    var n = wc.round.length;
+    st.appendChild(el("div", wcRoundName(n) + " · " + (wc.i / 2 + 1) + " / " + (n / 2) + " 경기", "progress"));
+    var bar2 = el("div", null, "bar");
+    bar2.style.alignItems = "stretch";
+    var first;
+    [wc.round[wc.i], wc.round[wc.i + 1]].forEach(function (s) {
+      var c = el("div", null, "spot");
+      c.style.flex = "1 1 240px"; c.style.marginTop = "12px";
+      c.appendChild(el("div", s[0], "name"));
+      c.appendChild(el("div", s[1], "meta"));
+      var b = el("button", "이 여행지 선택"); b.type = "button";
+      b.addEventListener("click", function () { wcPick(s); });
+      c.appendChild(b);
+      bar2.appendChild(c);
+      if (!first) first = b;
+    });
+    st.appendChild(bar2);
+    first.focus();
+  }
+
   function showTab(which) {
-    var s = which === "spots";
-    $("panelSpots").hidden = !s; $("panelSurvey").hidden = s;
-    $("tabBtnSpots").className = "tab" + (s ? " on" : ""); $("tabBtnSurvey").className = "tab" + (s ? "" : " on");
-    $("tabBtnSpots").setAttribute("aria-selected", String(s)); $("tabBtnSurvey").setAttribute("aria-selected", String(!s));
+    var s = which === "spots", w = which === "wc", v = which === "survey";
+    $("panelSpots").hidden = !s; $("panelSurvey").hidden = !v; $("panelWc").hidden = !w;
+    $("tabBtnSpots").className = "tab" + (s ? " on" : ""); $("tabBtnSurvey").className = "tab" + (v ? " on" : "");
+    $("tabBtnWc").className = "tab" + (w ? " on" : "");
+    $("tabBtnSpots").setAttribute("aria-selected", String(s)); $("tabBtnSurvey").setAttribute("aria-selected", String(v));
+    $("tabBtnWc").setAttribute("aria-selected", String(w));
+    if (w && !wc.round.length) startWc();
   }
   $("tabBtnSpots").addEventListener("click", function () { showTab("spots"); });
   $("tabBtnSurvey").addEventListener("click", function () { showTab("survey"); });
+  $("tabBtnWc").addEventListener("click", function () { showTab("wc"); });
 
   $("go").addEventListener("click", run);
   $("form").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
