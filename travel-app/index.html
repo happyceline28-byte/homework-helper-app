@@ -74,6 +74,13 @@
   .progress { color:var(--muted); font-size:13px; margin-top:16px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .chip { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 10px; text-decoration:line-through; }
+  .wcimg { height:180px; border-radius:8px; background:#eef1ec; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; overflow:hidden; margin-bottom:6px; }
+  .wcimg img { width:100%; height:100%; object-fit:cover; display:block; }
+  .credit { display:block; font-size:11px; color:var(--muted); margin-bottom:10px; }
+  .trio { display:flex; gap:12px; flex-wrap:wrap; margin:8px 0 12px; }
+  .tri { flex:1 1 180px; }
+  .tri .progress { margin-top:0; }
+  .tri .nm { font-weight:700; word-break:keep-all; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -84,6 +91,7 @@
   <div class="tabs" role="tablist">
     <button type="button" class="tab on" id="tabBtnSpots" role="tab" aria-selected="true">관광지 추천</button>
     <button type="button" class="tab" id="tabBtnSurvey" role="tab" aria-selected="false">설문 기반 추천</button>
+    <button type="button" class="tab" id="tabBtnWc" role="tab" aria-selected="false">해외 여행 이상형 월드컵</button>
   </div>
 
   <div id="panelSpots">
@@ -104,6 +112,14 @@
       <div id="spStage" aria-live="polite"></div>
     </section>
     <p class="privacy">자료: 관광 데이터랩에서 받은 연령대별 인기 관광지 상위 30곳. 입력한 나이는 이 브라우저 안에서만 쓰이고, 인터넷으로 보내거나 저장하지 않아요.</p>
+  </div>
+
+  <div id="panelWc" hidden>
+    <section>
+      <h2>해외 여행 이상형 월드컵</h2>
+      <p class="privacy" style="margin-top:0">16개 나라 중 1등 나라를 고르고, 그 나라의 대표 액티비티 16개와 대표 음식 16개를 차례로 골라 나만의 해외여행 결과를 만들어 보세요.</p>
+      <div id="wcStage" aria-live="polite"></div>
+    </section>
   </div>
 
   <div id="panelSurvey" hidden>
@@ -525,14 +541,210 @@
   $("spStart").addEventListener("click", spotStart);
   $("spAll").addEventListener("click", function () { $("spMsg").textContent = ""; startSpots("all", ""); });
 
+  /* ---------- 해외 여행 이상형 월드컵: 나라 → 대표 액티비티 → 대표 음식 (각 16강) ---------- */
+  // [국기, 나라, 지역, "액티비티 16개(|로 구분)", "음식 16개(|로 구분)"]
+  var WC_DATA = [
+    ["🇯🇵", "일본", "동아시아",
+      "도쿄 시부야 스크램블 교차로 구경|교토 후시미이나리 신사 걷기|오사카 도톤보리 먹방 산책|후지산 온천 료칸 숙박|기모노 입고 교토 산책|하코네 온천욕|도쿄 디즈니랜드·디즈니씨|유니버설 스튜디오 재팬|나라 사슴 공원 산책|아사쿠사 센소지 참배|벚꽃 하나미 즐기기|삿포로 스키·눈 축제|가와구치코 후지산 전망|아키하바라 쇼핑|히로시마 이츠쿠시마 신사|오키나와 해변 스노클링",
+      "스시|라멘|돈카츠|오코노미야끼|타코야끼|규동|우동|소바|야키토리|샤브샤브|가라아게|와가시(전통 과자)|카레라이스|덴푸라|장어덮밥(우나기)|오니기리"],
+    ["🇹🇼", "대만", "동아시아",
+      "타이베이 101 전망대|지우펀 골목 산책|스펀 천등 날리기|예스진지 투어|야시장 투어(스린·라오허제)|베이터우 온천|고궁박물원 관람|단수이 노을 감상|르웨탄(일월담) 호수 자전거|타로코 협곡 트레킹|용산사 참배|중정기념당 근위병 교대식 구경|가오슝 보얼예술특구|아리산 일출 열차|발마사지 체험|타이난 고도 산책",
+      "샤오롱바오|우육면|버블티|루러우판|지파이(대왕 치킨)|취두부|굴전|펑리수|망고 빙수|곱창국수|총좌빙|대장 소시지|땅콩 아이스크림 롤|계란 볶음밥|또우장(두유)|파파야 우유"],
+    ["🇹🇭", "태국", "동남아시아",
+      "방콕 왓포 사원 와불 보기|왕궁·에메랄드 사원 관람|짜뚜짝 주말시장 쇼핑|카오산로드 야시장 구경|타이 마사지|푸켓 섬 투어|피피섬 스노클링|치앙마이 코끼리 보호구역 방문|치앙마이 올드시티 사원 순례|아유타야 유적 자전거 투어|수상시장 보트 체험|쿠킹 클래스|크라비 라일레이 해변|짜오프라야강 선셋 크루즈|코사무이 해변 휴양|무에이타이 관람",
+      "팟타이|톰얌꿍|쏨땀|카오팟(볶음밥)|그린카레|마사만 카레|망고 스티키 라이스|카오만가이|팟카파오|꿍팟퐁커리|팟씨유|사테|로띠|꾸어이띠여우(쌀국수)|땡모반(수박 주스)|카오카무(족발덮밥)"],
+    ["🇻🇳", "베트남", "동남아시아",
+      "하노이 구시가지 36거리 탐방|하롱베이 크루즈|호이안 올드타운 등불 야경|다낭 미케 비치|바나힐 골든브릿지|사파 계단식 논 트레킹|호치민 벤탄시장 구경|메콩델타 보트 투어|후에 왕궁 관람|퐁냐케방 동굴 탐험|푸꾸옥 섬 휴양|아오자이 맞춤 체험|시클로 투어|베트남 카페 투어|쿠킹 클래스|닌빈 짱안 배타기",
+      "쌀국수(퍼)|분짜|반미|고이꾸온(월남쌈)|껌땀|반쎄오|분보후에|카페쓰어다|짜조|까오러우|미꽝|반꾸온|에그 커피|사탕수수 주스|쩨(디저트)|넴루이(꼬치구이)"],
+    ["🇸🇬", "싱가포르", "동남아시아",
+      "마리나 베이 샌즈 스카이파크|가든스 바이 더 베이 슈퍼트리 쇼|센토사 유니버설 스튜디오|나이트 사파리|머라이언 파크 사진 찍기|호커센터 먹방|차이나타운 산책|싱가포르 플라이어 탑승|리틀 인디아 탐방|보타닉 가든 산책|클락키 강변 야경|아랍 스트리트 하지레인 골목|오차드로드 쇼핑|센토사 비치 휴양|래플스 호텔 싱가포르 슬링 맛보기|주얼 창이 폭포 구경",
+      "칠리크랩|치킨라이스|락사|바쿠테|사테|카야토스트|로티프라타|차콰이테우|호키엔미|오이스터 오믈렛|블랙페퍼 크랩|아이스 카창|나시르막|피시 헤드 커리|싱가포르 슬링|쿠에(전통 간식)"],
+    ["🇮🇩", "인도네시아(발리)", "동남아시아",
+      "우붓 몽키 포레스트|따나롯 사원 일몰|울루와뚜 절벽 사원 케착 댄스|뜨갈랄랑 라이스 테라스|쿠타 해변 서핑|누사페니다 켈링킹 비치|길리 섬 바다거북 스노클링|브로모 화산 일출|보로부두르 사원|발리 스파·마사지|짐바란 해변 해산물 선셋 디너|우붓 시장 쇼핑|요가 클래스|바투르 화산 트레킹|아융강 래프팅|코모도 섬 투어",
+      "나시고렝|미고렝|사테|나시짬뿌르|바비굴링|렌당|가도가도|소토 아얌|박소|이칸 바카르|템페|삼발 요리|피상 고렝(바나나 튀김)|에스 첸돌|나시 쿠닝|아보카도 주스"],
+    ["🇫🇷", "프랑스", "서유럽",
+      "에펠탑 오르기|루브르 박물관 관람|센강 유람선|몽마르트르 언덕 산책|베르사유 궁전|개선문·샹젤리제 산책|몽생미셸 방문|니스 해변 산책|프로방스 라벤더 밭|파리 디즈니랜드|오르세 미술관|노트르담 대성당 주변 산책|보르도 와이너리 투어|샤모니 몽블랑 케이블카|마카롱 제과 클래스|루아르 고성 투어",
+      "크루아상|바게트 샌드위치|에스카르고|라타투이|크레페|마카롱|양파 수프|푸아그라|코코뱅|부야베스|퐁뒤|치즈 플래터|크렘 브륄레|뵈프 부르기뇽|갈레트|오리 콩피"],
+    ["🇮🇹", "이탈리아", "남유럽",
+      "로마 콜로세움 관람|바티칸 박물관·시스티나 성당|트레비 분수 동전 던지기|베네치아 곤돌라|피렌체 두오모 쿠폴라 오르기|우피치 미술관|피사의 사탑|밀라노 두오모 옥상|친퀘테레 해안 마을 트레킹|아말피 해안 드라이브|폼페이 유적|토스카나 와이너리 투어|카프리 섬 푸른 동굴|돌로미티 하이킹|스페인 계단 앉아보기|나폴리식 피자 쿠킹 클래스",
+      "마르게리타 피자|까르보나라|라자냐|리소토|티라미수|젤라토|뇨끼|볼로네제 파스타|아란치니|부라타 치즈|프로슈토|오소부코|카프레제|브루스케타|판나코타|카푸치노"],
+    ["🇪🇸", "스페인", "남유럽",
+      "사그라다 파밀리아 관람|구엘 공원 산책|알함브라 궁전|프라도 미술관|플라멩코 공연 관람|세비야 알카사르|산티아고 순례길 걷기|보케리아 시장 구경|이비사 해변 휴양|톨레도 구시가지 산책|몬세라트 수도원|마요르카 해변|테네리페 테이데 화산|캄프 누 축구 경기 관람|마드리드 레티로 공원 보트|타파스 바 투어",
+      "파에야|타파스|하몽|가스파초|추로스와 초콜라떼|감바스 알 아히요|토르티야 에스파뇰라|빠따따스 브라바스|크로케타|문어 요리(풀포)|상그리아|판 콘 토마테|이베리코 돼지고기|아호블랑코|크레마 카탈라나|칼라마레스(오징어 튀김)"],
+    ["🇬🇧", "영국", "서유럽",
+      "빅벤·국회의사당 구경|버킹엄궁 근위병 교대식|런던 아이 탑승|대영박물관 관람|타워 브리지·런던 타워|해리포터 스튜디오 투어|스톤헨지 방문|옥스퍼드 대학 탐방|웨스트엔드 뮤지컬 관람|에든버러 성|스코틀랜드 하이랜드 드라이브|코츠월드 마을 산책|프리미어리그 경기 관람|애프터눈 티 즐기기|노팅힐 포토벨로 마켓|호수 지방 하이킹",
+      "피시앤칩스|선데이 로스트|잉글리시 블랙퍼스트|셰퍼드 파이|스콘과 클로티드 크림|소시지 앤 매시|비프 웰링턴|하기스|스티키 토피 푸딩|치킨 티카 마살라|요크셔 푸딩|스카치 에그|애플 크럼블|콘월 파스티|트라이플|잉글리시 티"],
+    ["🇨🇭", "스위스", "서유럽",
+      "융프라우요흐 열차|마터호른 글레이셔 파라다이스|인터라켄 패러글라이딩|루체른 카펠교 산책|취리히 호수 크루즈|체르마트 하이킹|리기산 등반열차|몽트뢰 시옹성|베른 구시가지 산책|그린델발트 트레킹|생모리츠 스키|글레이셔 익스프레스 열차|제네바 제트 도 분수|라보 포도밭 걷기|초콜릿 공장 견학|루가노 호수 산책",
+      "치즈 퐁뒤|라클레트|뢰스티|스위스 초콜릿|취리히식 송아지 요리|뮤즐리|브라트부어스트|슈패츨리|토블론|알플러마카로네|베른 플래터|엥가디너 너스토르테|양파 타르트|치즈 타르트|스위스 핫초콜릿|스위스 화이트 와인"],
+    ["🇬🇷", "그리스", "남유럽",
+      "아크로폴리스·파르테논 신전|산토리니 이아 일몰|산토리니 화산섬 투어|미코노스 풍차와 해변|델포이 유적|메테오라 수도원|크레타 크노소스 궁전|에게해 요트 세일링|아테네 플라카 골목 산책|로도스 구시가지|자킨토스 나바지오 해변|올리브 오일 농장 체험|나프플리오 성|수니온 곶 포세이돈 신전|코르푸 섬 휴양|고대 아고라·국립고고학박물관",
+      "그릭 샐러드|수블라키|기로스|무사카|차지키|스파나코피타|피타 브레드|돌마데스|그릭 요거트와 꿀|바클라바|칼라마리 튀김|페타 치즈|구운 문어|케프테데스|파스티치오|루쿠마데스"],
+    ["🇹🇷", "튀르키예", "서아시아·유럽",
+      "이스탄불 아야소피아|블루 모스크|톱카프 궁전|보스포루스 해협 크루즈|그랜드 바자르 쇼핑|카파도키아 열기구|카파도키아 지하도시|파묵칼레 온천 테라스|에페소 고대 도시|터키식 목욕탕 하맘|안탈리아 지중해 해변|갈라타 탑 전망|트로이 유적|터키식 커피 체험|사프란볼루 구시가지|페티예 패러글라이딩",
+      "되네르 케밥|이스켄데르 케밥|시시 케밥|라흐마준|괴즐레메|바클라바|로쿰(터키쉬 딜라이트)|돈두르마(터키 아이스크림)|메제|필라프|고등어 케밥|터키식 커피|아이란|시미트|쾨프테|만트"],
+    ["🇺🇸", "미국", "북미",
+      "뉴욕 자유의 여신상|타임스스퀘어 야경|센트럴파크 산책|브로드웨이 뮤지컬 관람|엠파이어 스테이트 전망대|그랜드 캐니언 투어|라스베이거스 쇼 관람|샌프란시스코 금문교 자전거|올랜도 디즈니월드|하와이 와이키키 서핑|옐로스톤 국립공원|요세미티 하이킹|할리우드 거리 산책|시애틀 스페이스 니들|워싱턴 D.C. 스미소니언 박물관|NBA·MLB 경기 관람",
+      "햄버거|핫도그|바비큐 립|버펄로 윙|맥앤치즈|뉴욕 피자|클램 차우더|팬케이크|프라이드치킨|스테이크|베이글|시카고 딥디쉬 피자|아이스크림 선데이|애플파이|타코|필리 치즈스테이크"],
+    ["🇦🇺", "호주", "오세아니아",
+      "시드니 오페라 하우스|하버 브리지 클라임|본다이 비치 서핑|그레이트 배리어 리프 스노클링|울루루 일출|블루 마운틴 트레킹|그레이트 오션 로드 드라이브|코알라·캥거루 보호구역|골드코스트 서핑|케언즈 열대우림 스카이레일|멜버른 카페 투어|태즈메이니아 크래들 마운틴|로트네스트 섬 쿼카 만나기|시드니 달링하버 산책|헌터밸리 와인 투어|필립 아일랜드 펭귄 퍼레이드",
+      "미트 파이|피시앤칩스|바비큐|라밍턴|파블로바|바라문디 생선 요리|캥거루 스테이크|베지마이트 토스트|플랫 화이트 커피|애넉 비스킷|시드니 락 오이스터|해산물 플래터|아보카도 토스트|팀탐|치킨 파르마|태즈메이니아 치즈"],
+    ["🇲🇽", "멕시코", "북미",
+      "칸쿤 해변 휴양|치첸이트사 마야 유적|툴룸 유적|세노테 다이빙|멕시코시티 소칼로 광장|테오티우아칸 피라미드|프리다 칼로 박물관(푸른 집)|코즈멜 스노클링|플라야 델 카르멘 산책|마리아치 공연 관람|오악사카 구시가지|과나후아토 컬러풀 골목|테킬라 마을 투어|소치밀코 트라히네라 보트|루차 리브레 관람|고래상어 투어",
+      "타코|부리또|케사디야|나초|과카몰레|엔칠라다|타말레|몰레|추로스|세비체|파히타|엘로테(구운 옥수수)|포솔레|칠라킬레스|타코 알 파스토르|마르가리타"]
+  ];
+  var WC_STAGES = ["country", "activity", "food"];
+  var WC_LABEL = { country: "나라", activity: "대표 액티비티", food: "대표 음식" };
+  var wc = { stage: "country", round: [], next: [], i: 0, done: false, pick: {} };
+
+  function wcRoundName(n) { return n === 2 ? "결승" : n + "강"; }
+  function shuffle(a) {
+    a = a.slice();
+    for (var k = a.length - 1; k > 0; k--) {
+      var j = Math.floor(Math.random() * (k + 1)), t = a[k]; a[k] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function wcItems(stage) {
+    if (stage === "country") {
+      return WC_DATA.map(function (d) { return { name: d[1], emoji: d[0], sub: d[2], d: d }; });
+    }
+    var d = wc.pick.country.d;
+    return d[stage === "activity" ? 3 : 4].split("|").map(function (n) { return { name: n }; });
+  }
+  function wcBegin(stage) {
+    wc.stage = stage; wc.round = shuffle(wcItems(stage)); wc.next = []; wc.i = 0; wc.done = false;
+  }
+  function startWc() {
+    wc = { stage: "country", round: [], next: [], i: 0, done: false, pick: {} };
+    wcBegin("country");
+    renderWc();
+  }
+  function wcPick(winner) {
+    wc.next.push(winner);
+    wc.i += 2;
+    if (wc.i >= wc.round.length) {
+      wc.round = wc.next; wc.next = []; wc.i = 0;
+      if (wc.round.length === 1) { wc.pick[wc.stage] = wc.round[0]; wc.done = true; }
+    }
+    renderWc();
+  }
+  function wcLabel(it) { return (it.emoji ? it.emoji + " " : "") + it.name; }
+
+  /* ---- 사진: 위키백과에서 검색해 첫 번째로 사진이 있는 문서의 대표 사진을 보여줌 ---- */
+  var WC_LANDMARK = { "일본": "후지산", "대만": "타이베이 101", "태국": "왓 아룬", "베트남": "할롱만", "싱가포르": "마리나 베이 샌즈", "인도네시아(발리)": "발리섬", "프랑스": "에펠 탑", "이탈리아": "콜로세움", "스페인": "사그라다 파밀리아", "영국": "빅 벤", "스위스": "마터호른", "그리스": "파르테논", "튀르키예": "하기아 소피아", "미국": "자유의 여신상", "호주": "시드니 오페라 하우스", "멕시코": "치첸이트사" };
+  var WC_Q = {}; // 항목 이름 → 더 정확한 검색어 (사진이 엉뚱할 때 보정)
+  var wcCache = {};
+  function wcQuery(it, kind) {
+    if (kind === "country") return WC_LANDMARK[it.name] || it.name;
+    return WC_Q[it.name] || it.name.replace(/\([^)]*\)/g, "").trim();
+  }
+  function wcFetchPhoto(q) {
+    if (!wcCache[q]) {
+      var url = "https://ko.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5" +
+        "&prop=pageimages%7Cinfo&piprop=thumbnail&pithumbsize=480&inprop=url&gsrsearch=" + encodeURIComponent(q);
+      wcCache[q] = fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+        var pages = j && j.query ? Object.keys(j.query.pages).map(function (k) { return j.query.pages[k]; }) : [];
+        pages = pages.filter(function (p) { return p.thumbnail; }).sort(function (a, b) { return a.index - b.index; });
+        return pages.length ? { src: pages[0].thumbnail.source, page: pages[0].fullurl, title: pages[0].title } : null;
+      }).catch(function () { return null; });
+    }
+    return wcCache[q];
+  }
+  function wcPhoto(it, kind) {
+    var wrap = el("div"), box = el("div", "사진 불러오는 중…", "wcimg");
+    wrap.appendChild(box);
+    var fail = function () { box.textContent = "🖼️ 사진을 찾지 못했어요"; };
+    wcFetchPhoto(wcQuery(it, kind)).then(function (r) {
+      if (!r) { fail(); return; }
+      var img = document.createElement("img");
+      img.alt = it.name;
+      img.onerror = fail;
+      img.onload = function () {
+        box.textContent = ""; box.appendChild(img);
+        var a = el("a", "사진 출처: 위키백과 「" + r.title + "」", "credit");
+        a.href = r.page; a.target = "_blank"; a.rel = "noopener";
+        wrap.appendChild(a);
+      };
+      img.src = r.src;
+    });
+    return wrap;
+  }
+  function renderWc() {
+    var st = $("wcStage"); st.textContent = "";
+    var bar, btn;
+    if (wc.done && wc.stage === "food") {
+      var p = wc.pick;
+      var card = el("div", null, "spot final");
+      card.appendChild(el("div", "🏆 나의 해외여행 결과", "q"));
+      card.appendChild(el("div", wcLabel(p.country), "name"));
+      card.appendChild(el("div", p.country.sub + " · 이 나라로 떠나볼까요?", "meta"));
+      var trio = el("div", null, "trio");
+      [["1등 나라", p.country, "country"], ["1등 액티비티", p.activity, "activity"], ["1등 음식", p.food, "food"]].forEach(function (t) {
+        var box = el("div", null, "tri");
+        box.appendChild(wcPhoto(t[1], t[2]));
+        box.appendChild(el("div", t[0], "progress"));
+        box.appendChild(el("div", t[2] === "country" ? wcLabel(t[1]) : t[1].name, "nm"));
+        trio.appendChild(box);
+      });
+      card.appendChild(trio);
+      card.appendChild(el("div", "비용·비자·입국 조건·운영 시간은 출발 전에 공식 안내에서 꼭 확인하세요.", "privacy"));
+      btn = el("button", "다시 하기"); btn.type = "button";
+      btn.addEventListener("click", startWc);
+      bar = el("div", null, "bar"); bar.appendChild(btn); card.appendChild(bar);
+      st.appendChild(card);
+      btn.focus();
+      return;
+    }
+    if (wc.done) {
+      var nextStage = WC_STAGES[WC_STAGES.indexOf(wc.stage) + 1];
+      var c0 = wc.pick.country;
+      var card2 = el("div", null, "spot final");
+      card2.appendChild(el("div", "🏆 " + WC_LABEL[wc.stage] + " 월드컵 우승!", "q"));
+      card2.appendChild(wcPhoto(wc.pick[wc.stage], wc.stage));
+      card2.appendChild(el("div", wcLabel(wc.pick[wc.stage]), "name"));
+      card2.appendChild(el("div", "다음은 " + c0.name + "의 " + WC_LABEL[nextStage] + " 16개로 월드컵을 이어서 해요.", "meta"));
+      btn = el("button", WC_LABEL[nextStage] + " 월드컵 시작"); btn.type = "button";
+      btn.addEventListener("click", function () { wcBegin(nextStage); renderWc(); });
+      bar = el("div", null, "bar"); bar.appendChild(btn); card2.appendChild(bar);
+      st.appendChild(card2);
+      btn.focus();
+      return;
+    }
+    var n = wc.round.length;
+    var head = (wc.stage === "country" ? "" : wc.pick.country.name + " · ") + WC_LABEL[wc.stage];
+    st.appendChild(el("div", head + " · " + wcRoundName(n) + " · " + (wc.i / 2 + 1) + " / " + (n / 2) + " 경기", "progress"));
+    var bar2 = el("div", null, "bar");
+    bar2.style.alignItems = "stretch";
+    var first;
+    [wc.round[wc.i], wc.round[wc.i + 1]].forEach(function (s) {
+      var c = el("div", null, "spot");
+      c.style.flex = "1 1 240px"; c.style.marginTop = "12px";
+      c.appendChild(wcPhoto(s, wc.stage));
+      c.appendChild(el("div", wcLabel(s), "name"));
+      if (s.sub) c.appendChild(el("div", s.sub, "meta"));
+      var b = el("button", "이쪽 선택"); b.type = "button";
+      b.addEventListener("click", function () { wcPick(s); });
+      c.appendChild(b);
+      bar2.appendChild(c);
+      if (!first) first = b;
+    });
+    st.appendChild(bar2);
+    first.focus();
+  }
+
   function showTab(which) {
-    var s = which === "spots";
-    $("panelSpots").hidden = !s; $("panelSurvey").hidden = s;
-    $("tabBtnSpots").className = "tab" + (s ? " on" : ""); $("tabBtnSurvey").className = "tab" + (s ? "" : " on");
-    $("tabBtnSpots").setAttribute("aria-selected", String(s)); $("tabBtnSurvey").setAttribute("aria-selected", String(!s));
+    var s = which === "spots", w = which === "wc", v = which === "survey";
+    $("panelSpots").hidden = !s; $("panelSurvey").hidden = !v; $("panelWc").hidden = !w;
+    $("tabBtnSpots").className = "tab" + (s ? " on" : ""); $("tabBtnSurvey").className = "tab" + (v ? " on" : "");
+    $("tabBtnWc").className = "tab" + (w ? " on" : "");
+    $("tabBtnSpots").setAttribute("aria-selected", String(s)); $("tabBtnSurvey").setAttribute("aria-selected", String(v));
+    $("tabBtnWc").setAttribute("aria-selected", String(w));
+    if (w && !wc.round.length) startWc();
   }
   $("tabBtnSpots").addEventListener("click", function () { showTab("spots"); });
   $("tabBtnSurvey").addEventListener("click", function () { showTab("survey"); });
+  $("tabBtnWc").addEventListener("click", function () { showTab("wc"); });
 
   $("go").addEventListener("click", run);
   $("form").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
